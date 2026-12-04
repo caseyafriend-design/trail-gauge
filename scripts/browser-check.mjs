@@ -111,13 +111,13 @@ await browserSession(async({c,evaluate,wait,goto,shot,events,scratch,root,origin
  assert.deepEqual(await evaluate("['effort','factor','conditions','sun'].map(n=>document.querySelector('#review-form').elements[n].value)"),['hard','Other','hot','exposed']);
  console.log('PASS unanswered and explicit review save/edit/reload');await shot('mobile-review');
  await goto('#compare','#fit-verdict');assert.ok(await evaluate("document.querySelector('#compare-table')!==null || document.querySelector('.compare-more')!==null"));
- await goto('#history','#screen h1');assert.match(await evaluate("document.querySelector('#screen').innerText"),/Riverside Walk/);
+ await goto('#history','#explore-filters');assert.equal(await evaluate("document.querySelector('#screen').dataset.page"),'explore');
  const urls=events.filter(e=>e.method==='Network.requestWillBeSent').map(e=>e.params.request.url);
  assert.ok(!urls.some(u=>/open-meteo/.test(u)));
  assert.ok(urls.some(u=>/api.weather.gov/.test(u)),'current-hour baseline requests weather without a selected time');
  const errors=events.filter(e=>e.method==='Runtime.exceptionThrown');assert.equal(errors.length,0,JSON.stringify(errors));
  await writeFile(scratch+'/runtime-evidence.json',JSON.stringify({origin,root,urls,errors,checks:'desktop/mobile keyboard, overflow, route/access, packing and reviews persisted'},null,2));
- console.log('PASS compare/history retained, no Open-Meteo requests, no uncaught exceptions');
+ console.log('PASS compare retained, history retired, no Open-Meteo requests, no uncaught exceptions');
  await catalogChecks({c,evaluate,wait,goto,shot});
  await weatherChecks({c,evaluate,wait,goto,shot,events,scratch});
  const manifest=await evaluate("import('./photos.js').then(m=>m.photos)");

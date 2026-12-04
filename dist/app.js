@@ -1,4 +1,3 @@
-import { createGPSPages } from './gps-page.js';
 import { difficultyDial } from './difficulty-view.js';
 import { photoGallery } from './photo-gallery.js';
 import { explorePhoto } from './explore-photo.js';
@@ -13,15 +12,11 @@ import { readPlanningProfile } from './profile-planning.js';
 import { altitudeNotes, terrainPaceCost } from './personalization.js';
 import { reviewPage, reviewRecord } from './reviews.js';
 import { readNumber, readText } from './forms.js';
-import { mountUSMap } from './us-map.js';
-import { parseMapView } from './us-map-data.js';
-import { mountUSSearch, mountUSSegment, usSearchPage, usSegmentPage } from './us-trail-pages.js';
-import { searchOptions } from './us-trails.js';
 import { regions, parks, legacyTrails, hasGeometry, loadCatalog } from './catalog.js';
 import { factorNames, factorWeights, estimate } from './model.js';
 import { estimatedTime, groupDistance, groupTips, bestGroupFit, timeRange, groupFit, duration } from './planning.js';
 import { mountMap, removeMap } from './map.js';
-import { escapeHtml, historyPage, profilePage, friendsPage, groupPage } from './community.js';
+import { escapeHtml, profilePage, friendsPage, groupPage } from './community.js';
 import { loadState, storageKey } from './state.js';
 import { alertsMaxAge, fetchAlerts, fetchForecast, forecastFor, forecastRequest, freshSnapshot, forecastRetryAt,
   formatLocal, readForecast, writeForecast } from './conditions.js';
@@ -31,7 +26,6 @@ const headerMenu = document.querySelector('.header-menu');
 const browserStorage = { getItem: key => window.localStorage.getItem(key),
   setItem: (key, value) => window.localStorage.setItem(key, value) };
 const state = loadState(browserStorage);
-const mountGPSPage = createGPSPages(screen);
 const trails = await loadCatalog();
 const currentGroup = () => state.people.filter(person => state.memberIds.includes(person.id));
 const verifiedTrail = id => trails.find(trail => trail.id === id);
@@ -114,15 +108,13 @@ function factorBreakdown(result) {
   }).join('')}</div>`;
 }
 
-const browseUS = '<a class="button secondary browse-us" href="#us-trails">Browse U.S. trails</a>';
-
-function exploreCard(trail, nearbyMiles) {
+function exploreCard(trail) {
   const result = resultFor(trail);
   return `<article class="trail-card">
     ${explorePhoto(trail)}
     <a class="trail-info" href="${trailLink(trail)}"><p class="trail-park">${trail.park}</p><div class="trail-top"><h3>${trail.name}</h3>
       <span class="level ${result?.rating.toLowerCase() ?? ''}">${result?.limits.length ? 'Firm limit' : result?.rating ?? 'Choose hikers'}</span></div>
-      <p>${trailStats(trail)} · ${timeFor(trail)}${nearbyMiles == null ? '' : ' · ' + Math.round(nearbyMiles) + ' mi away'}</p></a>
+      <p>${trailStats(trail)} · ${timeFor(trail)}</p></a>
     <div class="trail-actions">${compareButton(trail)}${preferenceButtons(trail, state)}</div>
   </article>`;
 }
@@ -256,33 +248,14 @@ function comparePage() {
 }
 
 function mapPage(region) {
-  const regionPicker = `<label>Map view<select data-map-region>
-    <option value="us"${region ? '' : ' selected'}>United States</option>
-    ${regions.map(area => `<option value="${area.id}"${area.id === region?.id ? ' selected' : ''}>Verified hikes · ${area.name}</option>`).join('')}
-    </select></label>`;
-  if (region) {
-    const localTrails = trails.filter(trail => trail.region === region.id);
-    return `<div class="intro"><h1>${region.name} trail map</h1>
-      <p>Hover over or tap a pin to see a verified hike.</p>${browseUS}</div>
-      <div class="map-controls">${regionPicker}</div>
-      <section class="map-panel" aria-label="${region.name} trails">${mapPanel(localTrails)}</section>`;
-  }
-  return `<div class="intro"><h1>U.S. trail map</h1>
-    <p>Explore the USGS trail layer, including land, snow, and water routes.</p></div>
-    <div class="map-controls">${regionPicker}
-      <label>Jump to a state<select data-us-map-state disabled><option value="">Choose a state</option></select></label>
-      <div class="map-actions"><a class="button secondary" href="#us-trails">Search trails</a>
-        <button class="button secondary" type="button" data-us-map-reset disabled>U.S. overview</button></div></div>
-    <section class="map-panel" aria-label="Nationwide trail map">
-      <div id="trail-map" aria-label="Interactive U.S. trail map">Loading map…</div>
-      <div class="us-map-legend"><span><i class="us-map-line-key" aria-hidden="true"></i>USGS trail lines</span><span>Blue pins mark verified hikes</span></div>
-      <p class="planning-note" data-trail-layer-status role="status">Loading the nationwide map…</p>
-      <button class="compare-toggle" type="button" data-trail-layer-retry hidden>Retry trail layer</button>
-      <p class="planning-note" data-basemap-status role="status"></p>
-      <p class="planning-note">Coverage varies by area. Check the trail type and local access before hiking.
-        <a href="https://www.usgs.gov/national-digital-trails/qas-about-usgs-trail-data" target="_blank" rel="noopener">About USGS coverage ↗</a>
-        · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Report a basemap issue ↗</a></p>
-    </section>`;
+  const localTrails = region ? trails.filter(trail => trail.region === region.id) : trails;
+  return `<div class="intro"><h1>${region ? region.name : 'Verified hikes'} trail map</h1>
+    <p>Hover over or tap a pin to see a verified hike.</p></div>
+    <div class="map-controls"><label>Map view<select data-map-region>
+      <option value="us"${region ? '' : ' selected'}>All verified hikes</option>
+      ${regions.map(area => `<option value="${area.id}"${area.id === region?.id ? ' selected' : ''}>Verified hikes · ${area.name}</option>`).join('')}
+    </select></label></div>
+    <section class="map-panel" aria-label="Verified hiking routes">${mapPanel(localTrails)}</section>`;
 }
 
 function difficultyPanel(trail) {
@@ -351,7 +324,7 @@ function trailPage(trail) {
       <div id="forecast-status">${forecastPanel(trail)}</div>
     </details>
     <div class="trail-actions">
-      <a class="compare-toggle" href="#review/${trail.id}">${review ? 'View your review' : 'Log a completed hike'}</a>
+      <a class="compare-toggle" href="#review/${trail.id}">${review ? 'View your review' : 'Write a review'}</a>
       <a class="compare-toggle" href="#map/${trail.id}">View on region map</a>
     </div>
     </article>${planningCard(trail)}`;
@@ -366,9 +339,7 @@ function unavailableTrailPage(trail) {
     </section>`;
 }
 
-function reviewFor(trail, anchor) {
-  if (anchor === 'new') return null;
-  if (anchor) return state.history.find(item => item.trailId === trail.id && item.id === anchor) ?? null;
+function reviewFor(trail) {
   return Object.hasOwn(state.reviews, trail.id) ? state.reviews[trail.id] : null;
 }
 
@@ -379,7 +350,10 @@ function dateAt(trail) {
 
 function screenRoute() {
   const [path, query] = location.hash.slice(1).split('?');
-  const [page, id, anchor] = path.split('/');
+  const [requestedPage, id, requestedAnchor] = path.split('/');
+  // Retired hashes resolve to the catalog without importing their feature modules.
+  const page = ['track', 'my-hikes', 'history', 'us-trails', 'us-trail'].includes(requestedPage) ? 'explore' : requestedPage;
+  const anchor = page === 'review' ? undefined : requestedAnchor;
   const params = new URLSearchParams(query);
   let decoded;
   try { decoded = id && decodeURIComponent(id); } catch { /* Invalid route. */ }
@@ -487,8 +461,8 @@ function render(focus = false) {
   const setup = page === 'profile' && id === 'setup';
   screen.dataset.page = setup ? 'profile' : page;
   const profilePages = ['group', 'friends', 'profile'];
-  const nav = profilePages.includes(page) ? 'group' : ['map', 'compare', 'history', 'track', 'my-hikes'].includes(page) ? page : 'explore';
-  for (const link of document.querySelectorAll('.primary-nav a, #group-link, #history-link')) {
+  const nav = profilePages.includes(page) ? 'group' : ['map', 'compare'].includes(page) ? page : 'explore';
+  for (const link of document.querySelectorAll('.primary-nav a, #group-link')) {
     if (link.id === nav + '-link') link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
@@ -496,31 +470,18 @@ function render(focus = false) {
   document.querySelector('#group-link').setAttribute('aria-label', `My Group · ${state.groupName} · ${currentGroup().length} hikers`);
   document.querySelector('#compare-count').textContent = state.compare.length ? `(${state.compare.length})` : '';
 
-  if (page === 'track' || page === 'my-hikes') {
-    mountGPSPage(page, id);
-  } else if (setup) {
+  if (setup) {
     screen.innerHTML = profilePage(null, true);
-  } else if (page === 'us-trails') {
-    screen.innerHTML = usSearchPage();
-    nationalRequest = new AbortController();
-    mountUSSearch(screen, searchOptions(params), trails, nationalRequest.signal, state);
-  } else if (page === 'us-trail') {
-    screen.innerHTML = usSegmentPage(searchOptions(params), parseMapView(params.get('map')));
-    nationalRequest = new AbortController();
-    mountUSSegment(screen, id, nationalRequest.signal, state);
   } else if (page === 'group') {
     screen.innerHTML = groupPage(verified, state, currentGroup(), id === 'compare', anchor === 'packing');
   } else if (page === 'friends') {
     screen.innerHTML = friendsPage(state.people, state.memberIds);
   } else if (page === 'profile') {
     screen.innerHTML = profilePage(state.people.find(person => person.id === id));
-  } else if (page === 'history') {
-    screen.innerHTML = historyPage(state.history, trailFor);
   } else if (page === 'map') {
     const region = (verified && regionFor(verified)) || regions.find(area => area.id === id);
     screen.innerHTML = mapPage(region);
-    if (region) mountMap(screen.querySelector('#trail-map'), trails.filter(item => item.region === region.id), verified);
-    else mountUSMap(screen, trails, parseMapView(params.get('view')));
+    mountMap(screen.querySelector('#trail-map'), region ? trails.filter(item => item.region === region.id) : trails, verified);
   } else if (page === 'compare') {
     screen.innerHTML = comparePage();
     selectedTrails().forEach(item => refreshForecast(item));
@@ -536,9 +497,9 @@ function render(focus = false) {
     screen.innerHTML = packingPage(verified, currentGroup(), trip, plan, suggestions, time, start, parks[verified.parkCode].conditions);
     refreshForecast(verified);
   } else if (page === 'review' && trail && (verified || Object.hasOwn(state.reviews, trail.id))) {
-    const review = reviewFor(trail, anchor);
+    const review = reviewFor(trail);
     const predicted = review ? review.predicted : verified ? resultFor(verified)?.rating : null;
-    screen.innerHTML = reviewPage(trail, review, state.people, dateAt(trail), predicted, Boolean(verified));
+    screen.innerHTML = reviewPage(trail, review, state.people, dateAt(trail), predicted);
   } else {
     screen.innerHTML = explorePage(state, trails, params);
     nationalRequest = new AbortController();
@@ -619,16 +580,15 @@ screen.addEventListener('click', event => {
   if (button.dataset.trailPreference) {
     const list = button.dataset.trailPreference;
     const source = button.dataset.source;
-    if (!['favorites', 'skipped'].includes(list) || !['verified', 'usgs'].includes(source)) return;
+    if (!['favorites', 'skipped'].includes(list) || source !== 'verified') return;
     const route = { id: button.dataset.routeId, name: button.dataset.routeName };
     const key = preferenceKey(route, source);
     const found = state[list].some(item => item.key === key);
     state[list] = found ? state[list].filter(item => item.key !== key) : [...state[list], { ...route, key, source }];
     save();
-    if (['trail', 'us-trail'].includes(page)) {
+    if (page === 'trail') {
       const controls = button.closest('.trail-actions');
-      if (page === 'trail') controls.innerHTML = compareButton(trail) + preferenceButtons(trail, state);
-      else controls.innerHTML = preferenceButtons(route, state, source);
+      controls.innerHTML = compareButton(trail) + preferenceButtons(trail, state);
       controls.querySelector(`[data-trail-preference="${list}"]`)?.focus();
     } else {
       screen.dispatchEvent(new Event('trail-preferences'));
@@ -763,7 +723,7 @@ screen.addEventListener('submit', async event => {
     if (location.hash === next) render(true);
     else location.hash = next;
   } else if (form.id === 'review-form' && trail) {
-    const previous = reviewFor(trail, anchor);
+    const previous = reviewFor(trail);
     const record = reviewRecord(data);
     const status = screen.querySelector('#review-status');
     if (record.moving && record.minutes && record.moving > record.minutes) {
@@ -782,15 +742,12 @@ screen.addEventListener('submit', async event => {
       trailId: trail.id, title: trail.name, group: state.groupName, planned,
       terrainCost: verified ? terrainPaceCost(verified, record.packWeight) : null,
       predicted: previous ? previous.predicted : verified ? resultFor(verified)?.rating ?? null : null };
-    if (!anchor || anchor === 'new' || state.reviews[trail.id]?.id === entry.id) state.reviews[trail.id] = entry;
+    state.reviews[trail.id] = entry;
     const oldIndex = state.history.findIndex(item => previous?.id ? item.id === previous.id
       : previous && item.trailId === trail.id && item.date === previous.date && item.note === previous.note);
     if (oldIndex < 0) state.history.unshift(entry);
     else state.history.splice(oldIndex, 1, entry);
     save();
-    if (anchor === 'new') {
-      history.replaceState(null, '', `#review/${trail.id}/${entry.id}`);
-    }
     render();
     screen.querySelector('#review-status').textContent = 'Review saved in this browser.';
   } else if (trail && verifiedTrail(trail.id) && ['trip-form', 'water-edit-form', 'packing-items', 'packing-suggestions-form', 'add-packing-item', 'reminder-form'].includes(form.id)) {
