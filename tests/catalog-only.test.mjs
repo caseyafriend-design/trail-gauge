@@ -64,3 +64,10 @@ test('reviews remain editable without history or new-log links; persisted person
   assert.match(html, /Private review|Save review/);
   assert.doesNotMatch(html, /#history|\/new|Log another|Log a completed/);
 });
+
+test('retired GPS UI harness is not advertised or left as a runnable stale check', async () => {
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+  assert.match(readme, /node scripts\/browser-catalog-only\.mjs/);
+  assert.doesNotMatch(readme, /browser-gps\.mjs|## Foreground GPS prototype|## Nationwide trail discovery|\*\*Use my location\*\*|\*\*Hike history\*\*/);
+  await assert.rejects(readFile(new URL('../scripts/browser-gps.mjs', import.meta.url)), { code: 'ENOENT' });
+});

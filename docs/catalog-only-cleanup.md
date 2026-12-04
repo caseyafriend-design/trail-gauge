@@ -14,3 +14,7 @@ Profiles, local groups, comparison, planning, packing, weather, photos, and revi
 - `git diff --check`: whitespace integrity.
 
 Canonical checkout and rendered preview verification are separate post-review gates. A passing isolated worktree is not a delivery claim.
+
+## Review follow-up
+
+The obsolete GPS browser harness was retired rather than restoring removed tracking UI. README instructions now describe verified-only discovery/maps and the replacement retirement check. A repository regression requires the replacement check to remain advertised and the obsolete harness to stay absent; dormant GPS unit coverage and personal recordings are unchanged.
