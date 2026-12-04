@@ -8,16 +8,15 @@ const receptionOptions = { '': 'No observation', good: 'Usable', spotty: 'Interm
 
 const textarea = (name, label, value) => `<label>${label}<textarea name="${name}" maxlength="500" rows="3">${escapeHtml(value)}</textarea></label>`;
 
-export function reviewPage(trail, review, people, today, predicted, canLogNew) {
+export function reviewPage(trail, review, people, today, predicted) {
   const persons = { '': 'Choose a hiker', ...Object.fromEntries(people.map(person => [person.id, person.name])) };
   const self = people.find(person => person.kind === 'self') ?? people[0];
   const factors = { '': 'I don’t know', ...Object.fromEntries([...new Set([...factorNames, 'Other', ...(review?.factor ? [review.factor] : [])])].map(name => [name, name])) };
   return `<a class="back" href="#trail/${encodeURIComponent(trail.id)}">← ${escapeHtml(trail.name)}</a>
-    <div class="intro"><h1>${review ? 'Edit hike review' : 'Log a completed hike'}</h1><p>${escapeHtml(trail.name)}</p></div>
+    <div class="intro"><h1>${review ? 'Edit hike review' : 'Write a hike review'}</h1><p>${escapeHtml(trail.name)}</p></div>
     <section class="card review-summary"><h2>${review ? 'Your saved review' : 'Group estimate'}</h2>
       <p>Difficulty estimate ${escapeHtml(predicted ?? 'unavailable')}${review?.rating ? ' · Felt ' + escapeHtml(review.rating) : ''}</p>
-      ${review ? '<a class="compare-toggle" href="#history">View history</a>' : ''}
-      ${review && canLogNew ? `<a class="compare-toggle" href="#review/${encodeURIComponent(trail.id)}/new">Log another hike</a>` : ''}</section>
+    </section>
     <form class="card" id="review-form">
       <div class="form-grid">
         ${selectInput('hikerId', 'Hiker this review describes', review?.hikerId ?? self?.id, persons)}

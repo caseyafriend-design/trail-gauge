@@ -1,15 +1,5 @@
 import { escapeHtml, selectInput, textInput } from './forms.js';
-import { nearbyTrails, searchParams } from './us-trails.js';
-
 export const preferenceKey = (trail, source = 'verified') => source + ':' + trail.id;
-const detailLink = (trail, source) => (source === 'usgs' ? '#us-trail/' : '#trail/') + encodeURIComponent(trail.id);
-const distanceInMiles = ([lon, lat], position) => {
-  const toRadians = value => value * Math.PI / 180;
-  const p = toRadians(position.latitude);
-  const q = toRadians(lat);
-  const term = Math.sin((q - p) / 2) ** 2 + Math.cos(p) * Math.cos(q) * Math.sin(toRadians(lon - position.longitude) / 2) ** 2;
-  return 3959 * 2 * Math.asin(Math.sqrt(Math.min(1, term)));
-};
 
 export function preferenceButtons(trail, state, source = 'verified') {
   const key = preferenceKey(trail, source);
@@ -32,36 +22,23 @@ export function explorePage(state, trails, params) {
       ${selectInput('park', 'Park', params.get('park'), options)}
       ${selectInput('distance', 'Distance', params.get('distance'), { '': 'Any distance', short: 'Under 2 mi', medium: '2 to 5 mi', long: 'Over 5 mi' })}
       ${selectInput('fit', 'Group fit', params.get('fit'), { '': 'Any fit', fits: 'Fits my group', easy: 'Easy', moderate: 'Moderate', hard: 'Hard', limit: 'Has a limit or concern' })}
-      <div class="explore-nearby"><button class="compare-toggle" type="button" data-nearby>Use my location</button>
-        <button class="compare-toggle" type="button" data-clear-nearby hidden>Clear nearby</button>
-        <a class="compare-toggle" data-national-search href="#us-trails">Browse U.S. trail segments</a></div>
-      <p class="planning-note full-width" data-nearby-status role="status"></p>
     </form>
     <div class="explore-tabs" role="group" aria-label="Trail lists">
       ${[['all', 'Trails'], ['favorites', 'Favorites'], ['skipped', 'Would skip']].map(([id, label]) =>
         `<button class="compare-toggle" type="button" data-explore-tab="${id}" aria-pressed="${(params.get('list') || 'all') === id}">${label}</button>`).join('')}
     </div>
     <p class="compare-status" role="status"></p>
-    <section id="explore-results" aria-label="Verified hiking routes"></section>
-    <div id="explore-nearby-results"></div>`;
+    <section id="explore-results" aria-label="Verified hiking routes"></section>`;
 }
 
 export function mountExplore(screen, state, trails, group, getFit, renderCard, signal) {
   const filters = screen.querySelector('#explore-filters');
   const results = screen.querySelector('#explore-results');
-  const nearResults = screen.querySelector('#explore-nearby-results');
-  const status = screen.querySelector('[data-nearby-status]');
-  const locate = screen.querySelector('[data-nearby]');
-  const clear = screen.querySelector('[data-clear-nearby]');
   let tab = screen.querySelector('[data-explore-tab][aria-pressed=true]')?.dataset.exploreTab ?? 'all';
-  let position;
-  let segments = [];
-  let nearbyRequest;
 
   function draw() {
     const { query, park, distance, fit } = filters.elements;
     const text = query.value.trim().toLowerCase();
-    screen.querySelector('[data-national-search]').href = '#us-trails' + searchParams({ query: query.value.trim() });
     for (const button of screen.querySelectorAll('[data-explore-tab]')) {
       button.setAttribute('aria-pressed', String(button.dataset.exploreTab === tab));
     }
@@ -69,7 +46,6 @@ export function mountExplore(screen, state, trails, group, getFit, renderCard, s
     const visible = trails.flatMap(trail => {
       const key = preferenceKey(trail);
       if (chosen ? !chosen.some(item => item.key === key) : state.skipped.some(item => item.key === key)) return [];
-      const nearbyMiles = position ? distanceInMiles(trail.trailhead, position) : null;
       if (text && !`${trail.name} ${trail.park}`.toLowerCase().includes(text)) return [];
       if (park.value && trail.parkCode !== park.value) return [];
       if (distance.value && distance.value !== (trail.miles < 2 ? 'short' : trail.miles <= 5 ? 'medium' : 'long')) return [];
@@ -79,22 +55,13 @@ export function mountExplore(screen, state, trails, group, getFit, renderCard, s
         if (fit.value === 'fits' ? match.issues.length : fit.value === 'limit' ? !match.issues.length
           : match.rating?.toLowerCase() !== fit.value) return [];
       }
-      if (nearbyMiles != null && nearbyMiles > 40 && tab === 'all') return [];
-      return [{ trail, nearbyMiles }];
-    }).sort((a, b) => (a.nearbyMiles ?? 0) - (b.nearbyMiles ?? 0));
-    const savedSegments = chosen?.filter(item => item.source === 'usgs' && (!text || item.name.toLowerCase().includes(text))) ?? [];
+      return [trail];
+    });
     const heading = tab === 'all' ? 'Verified hiking routes' : tab === 'favorites' ? 'Favorite trails' : 'Trails marked Would skip';
-    results.innerHTML = `<h2>${heading}</h2>${visible.length || savedSegments.length ? `<div class="explore-grid">
-      ${visible.map(item => renderCard(item.trail, item.nearbyMiles)).join('')}
-      ${savedSegments.map(trail => `<article class="trail-card"><a class="trail-info" href="${detailLink(trail, 'usgs')}"><h3>${escapeHtml(trail.name)}</h3></a>
-        <p>USGS trail segment</p><div class="trail-actions">${preferenceButtons(trail, state, 'usgs')}</div></article>`).join('')}</div>`
+    results.innerHTML = `<h2>${heading}</h2>${visible.length ? `<div class="explore-grid">
+      ${visible.map(trail => renderCard(trail)).join('')}</div>`
       : `<p class="card">${fit.value && !group.length ? 'Choose hikers to filter by group fit.'
-        : tab !== 'all' && !chosen?.length ? 'This list is empty.' : 'No verified hikes match. Try changing the filters or browse U.S. trail segments.'}</p>`}`;
-    const mapped = segments.filter(trail => !state.skipped.some(item => item.key === preferenceKey(trail, 'usgs')));
-    nearResults.innerHTML = position && tab === 'all' && mapped.length ? `<h2>Nearby USGS segments</h2><p class="planning-note">Mapped segments within about 40 miles of the search area.</p>
-      <div class="explore-grid">${mapped.map(trail => `<article class="trail-card"><a class="trail-info" href="${detailLink(trail, 'usgs')}"><h3>${escapeHtml(trail.name)}</h3></a>
-        <p>${trail.miles == null ? 'Segment length unavailable' : trail.miles.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' mi mapped segment'}</p>
-        <div class="trail-actions">${preferenceButtons(trail, state, 'usgs')}</div></article>`).join('')}</div>` : '';
+        : tab !== 'all' && !chosen?.some(item => item.source === 'verified') ? 'This list is empty.' : 'No verified hikes match. Try changing the filters.'}</p>`}`;
   }
 
   screen.addEventListener('trail-preferences', draw, { signal });
@@ -103,47 +70,5 @@ export function mountExplore(screen, state, trails, group, getFit, renderCard, s
   for (const button of screen.querySelectorAll('[data-explore-tab]')) {
     button.addEventListener('click', () => { tab = button.dataset.exploreTab; draw(); });
   }
-  clear.addEventListener('click', () => {
-    nearbyRequest?.abort();
-    position = undefined;
-    segments = [];
-    clear.hidden = true;
-    locate.disabled = false;
-    status.textContent = '';
-    draw();
-  });
-  locate.addEventListener('click', () => {
-    if (!navigator.geolocation) {
-      status.textContent = 'Nearby discovery is unavailable here. Choose a park above or browse by state.';
-      return;
-    }
-    locate.disabled = true;
-    status.textContent = 'Finding nearby trails…';
-    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-      if (signal.aborted) return;
-      const controller = new AbortController();
-      nearbyRequest = controller;
-      position = { latitude: coords.latitude, longitude: coords.longitude };
-      tab = 'all';
-      clear.hidden = false;
-      draw();
-      try {
-        const result = await nearbyTrails(position, AbortSignal.any([signal, controller.signal]));
-        if (signal.aborted || controller.signal.aborted) return;
-        segments = result;
-        status.textContent = segments.length ? 'Showing trails in your approximate area.' : 'No USGS segments found nearby. You can still choose a park.';
-        draw();
-      } catch {
-        if (!signal.aborted && !controller.signal.aborted) status.textContent = 'Nearby USGS results are unavailable. You can still choose a park.';
-      } finally {
-        if (!signal.aborted) locate.disabled = false;
-      }
-    }, error => {
-      if (signal.aborted) return;
-      locate.disabled = false;
-      status.textContent = error.code === 1 ? 'Location permission was denied. Choose a park above or browse by state.'
-        : 'Your location is unavailable. Choose a park above or browse by state.';
-    }, { timeout: 12000, maximumAge: 120000 });
-  });
   draw();
 }

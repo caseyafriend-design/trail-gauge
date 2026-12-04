@@ -6,6 +6,7 @@ body{margin:0;min-width:280px;background:radial-gradient(ellipse at top,#202a22 
 .masthead{padding:22px 0 15px}
 a{color:inherit;text-decoration:none}
 .brand{font-weight:780;font-size:1.23rem;display:inline-flex;align-items:center;gap:9px}
+.brand-tagline{display:block;font-size:.55rem;font-weight:600;letter-spacing:.1em;margin-top:3px}
 .brand svg{width:34px;height:34px;color:var(--mint);background:#244035;border-radius:9px;padding:4px}
 .badge,.eyebrow{font-size:.7rem;font-weight:760;letter-spacing:.12em;text-transform:uppercase;color:var(--mint)}
 .badge{padding:6px 9px;border:1px solid #456253;border-radius:100px}
