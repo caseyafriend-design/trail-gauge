@@ -33,6 +33,7 @@ await browserSession(async ({ c, evaluate, wait, goto, shot, events, scratch, or
   await evaluate(`localStorage.setItem('trail-gauge-v2',${JSON.stringify(JSON.stringify(seed))});localStorage.setItem('trail-gauge-recordings-v1',${JSON.stringify(recording)});localStorage.setItem('trail-gauge-v1',${JSON.stringify(legacy)})`);
   await c('Page.reload'); await wait("!!document.querySelector('#explore-filters')");
   const records = [];
+  const catalog = await evaluate("import('./catalog.js').then(m=>m.loadCatalog())");
   const removed = async () => {
     assert.equal(await evaluate("document.querySelectorAll('a[href^=\"#track\"],a[href^=\"#my-hikes\"],a[href^=\"#history\"],a[href^=\"#us-trail\"],[data-nearby],[data-us-map-state]').length"), 0);
     assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'), 'No horizontal overflow');
@@ -45,7 +46,11 @@ await browserSession(async ({ c, evaluate, wait, goto, shot, events, scratch, or
       // Fresh initial entry tests module loading as well as same-document navigation.
       await c('Page.navigate', { url: origin + '/?entry=' + encodeURIComponent(hash) + hash });
       await wait("document.querySelector('#screen')?.dataset.page==='explore' && !!document.querySelector('#explore-results .trail-card')");
-      assert.equal(await evaluate("document.querySelectorAll('#explore-results .trail-card').length"), 8);
+      const query = new URLSearchParams(hash.split('?')[1]).get('q') ?? '';
+      const expected = catalog.filter(trail => `${trail.name} ${trail.park}`.toLowerCase().includes(query.toLowerCase())).length;
+      assert.equal(await evaluate("document.querySelectorAll('#explore-results .trail-card').length"), expected, hash);
+      const links = await evaluate("[...document.querySelectorAll('#explore-results .trail-info')].map(a=>a.getAttribute('href'))");
+      assert.ok(links.every(link=>catalog.some(trail=>link==='#trail/'+trail.id)), 'Only verified detail links');
       await removed();
       records.push({ viewport, hash, resolved: 'explore' });
     }
@@ -53,8 +58,9 @@ await browserSession(async ({ c, evaluate, wait, goto, shot, events, scratch, or
     await evaluate("document.querySelector('[data-explore-tab=favorites]').click()");
     assert.doesNotMatch(await evaluate("document.querySelector('#explore-results').innerText"), /Inert segment/);
     for (const hash of ['#map', '#map/zion', '#map/riverside-walk', '#map?view=1,2,3']) {
-      await goto(hash, '#trail-map');
-      await wait("document.querySelector('#screen')?.dataset.page==='map'");
+      await c('Page.navigate', { url: origin + '/?map-entry=' + encodeURIComponent(hash) + hash });
+      await wait("document.querySelector('#screen')?.dataset.page==='map' && !!document.querySelector('#trail-map')");
+      await wait("document.querySelectorAll('.leaflet-marker-icon').length===document.querySelectorAll('.map-trails a[href^=\"#trail/\"]').length && document.querySelectorAll('.leaflet-marker-icon').length>0");
       await removed();
       assert.ok(await evaluate("document.querySelectorAll('.map-trails a[href^=\"#trail/\"]').length>0"));
     }
