@@ -18,7 +18,7 @@ await browserSession(async ({ c, evaluate, wait, goto, shot, events, scratch, or
       if(url.startsWith('https://api.weather.gov/')){
         if(url.includes('/points/'))return new Response(JSON.stringify({properties:{forecastHourly:'https://api.weather.gov/gridpoints/SLC/43,24/forecast/hourly'}}),{headers:{'Cache-Control':'max-age=600'}});
         const base=Math.floor(Date.now()/3600000)*3600000;
-        return new Response(JSON.stringify({properties:{updateTime:new Date().toISOString(),periods:Array.from({length:48},(_,i)=>({startTime:new Date(base+i*3600000).toISOString(),endTime:new Date(base+(i+1)*3600000).toISOString(),temperature:52,temperatureUnit:'F',shortForecast:'Fixture sky'}))}}),{headers:{'Cache-Control':'max-age=600'}});
+        return new Response(JSON.stringify({properties:{updateTime:new Date().toISOString(),generatedAt:new Date().toISOString(),validTimes:new Date(base).toISOString()+'/P2D',periods:Array.from({length:48},(_,i)=>({startTime:new Date(base+i*3600000).toISOString(),endTime:new Date(base+(i+1)*3600000).toISOString(),temperature:52,temperatureUnit:'F',shortForecast:'Fixture sky'}))}}),{headers:{'Cache-Control':'max-age=600'}});
       }
       if(url.startsWith('https://www.nps.gov/'))return new Response('<html></html>');
       return nativeFetch(input,options);
